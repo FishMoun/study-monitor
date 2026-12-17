@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import weakref
 from pathlib import Path
 
 from PyQt6.QtCore import QPoint, QRect
@@ -28,6 +29,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "study-monitor-assistant"
 
 log = logging.getLogger("assistant")
+
+# main() 运行期间必须有一个普通引用指着 Assistant。只靠信号连接不够：连接让对象互相引用成环，
+# 垃圾回收一跑，悬浮球和小窗就被收走，而引擎线程是守护线程，会带着摄像头继续跑。
+_assistant: "Assistant | None" = None
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -101,6 +106,8 @@ class Assistant:
         self._server = server
         self._unread = 0
         self._stopped = False
+        # 兜底：悬浮球和小窗都挂在这个对象上，万一它被回收，引擎也要跟着停，不能让摄像头一直开着
+        self._finalizer = weakref.finalize(self, self.engine.stop)
 
         self._wire()
         self._place_ball()
@@ -249,8 +256,9 @@ def main(argv: list[str] | None = None) -> int:
     server, primary = claim_single_instance()
     if not primary:
         return 0
+    global _assistant
     try:
-        Assistant(app, args, server)
+        _assistant = Assistant(app, args, server)
     except (OSError, ValueError, KeyError) as exc:
         print(f"启动失败：{exc}", file=sys.stderr)
         return 2

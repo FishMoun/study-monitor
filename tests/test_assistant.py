@@ -461,6 +461,52 @@ def test_ui() -> None:
           ball.unread == 3 and ball._mood == "sleep")
 
 
+def test_entry() -> None:
+    """入口：main() 必须留住助手对象的引用，否则垃圾回收会把悬浮球和小窗收走（真实发生过）。"""
+    import gc
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+
+    from assistant import __main__ as entry
+    from assistant.config import AssistantConfig
+
+    app = QApplication.instance() or QApplication([])
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = AssistantConfig(db_path=os.path.join(tmp, "t.db"),
+                              secret_path=os.path.join(tmp, "secret.json"),
+                              log_path=os.path.join(tmp, "log"))
+        cfg.sprites_dir = os.path.join(ROOT, "assistant", "assets", "sprites")
+        cfg.model_path = os.path.join(ROOT, "models", "face_landmarker.task")
+        saved = (entry.QApplication, entry.claim_single_instance, entry.make_config,
+                 entry.setup_logging, QApplication.exec)
+        entry.QApplication = lambda argv: app
+        entry.claim_single_instance = lambda: (None, True)
+        entry.make_config = lambda args: cfg
+        entry.setup_logging = lambda cfg_, verbose: None
+        QApplication.exec = lambda self: 0
+        try:
+            code = entry.main([])
+            gc.collect()
+            a = entry._assistant
+            check("入口：main() 之后助手对象还在，悬浮球和小窗没有被回收",
+                  code == 0 and a is not None and a.ball in app.topLevelWidgets()
+                  and a.panel in app.topLevelWidgets() and a.engine.is_alive())
+            engine = a.engine
+            entry._assistant = None
+            del a
+            gc.collect()
+            engine.join(5)
+            check("入口：助手对象一旦被回收，引擎线程跟着退出，不会留着摄像头空转",
+                  not engine.is_alive())
+        finally:
+            (entry.QApplication, entry.claim_single_instance, entry.make_config,
+             entry.setup_logging, QApplication.exec) = saved
+            if entry._assistant is not None:
+                entry._assistant.stop_engine()
+                entry._assistant = None
+
+
 def main() -> int:
     test_parse()
     test_next_due()
@@ -471,6 +517,7 @@ def main() -> int:
     test_client()
     test_engine()
     test_ui()
+    test_entry()
     passed = sum(results)
     print(f"\n{passed}/{len(results)} 项通过")
     return 0 if passed == len(results) else 1
