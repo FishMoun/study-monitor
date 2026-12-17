@@ -2,3 +2,4 @@ mediapipe==1.4.0
 opencv-contrib-python==5.1.0.95
 numpy==2.5.5
 pillow==13.0.0
+PyQt6==6.12.1

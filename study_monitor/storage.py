@@ -37,10 +37,13 @@ def iso_now() -> str:
 
 
 class Storage:
+    # 默认只允许创建它的线程使用。桌面助手把存储交给后台引擎线程，子类会关掉这个检查。
+    check_same_thread = True
+
     def __init__(self, path: str):
         self.path = path
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        self.conn = sqlite3.connect(path)
+        self.conn = sqlite3.connect(path, check_same_thread=self.check_same_thread)
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
         self.conn.commit()

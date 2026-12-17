@@ -1,0 +1,44 @@
+{
+  "idle": {
+    "file": "idle.png",
+    "frames": 12,
+    "w": 196,
+    "h": 256,
+    "fps": 8
+  },
+  "run": {
+    "file": "run.png",
+    "frames": 10,
+    "w": 193,
+    "h": 260,
+    "fps": 12
+  },
+  "jump_up": {
+    "file": "jump_up.png",
+    "frames": 5,
+    "w": 183,
+    "h": 256,
+    "fps": 10
+  },
+  "jump_fall": {
+    "file": "jump_fall.png",
+    "frames": 5,
+    "w": 183,
+    "h": 255,
+    "fps": 10
+  },
+  "hurt": {
+    "file": "hurt.png",
+    "frames": 6,
+    "w": 195,
+    "h": 259,
+    "fps": 10
+  },
+  "lie": {
+    "file": "lie.png",
+    "frames": 2,
+    "w": 268,
+    "h": 196,
+    "fps": 2
+  }
+}

@@ -212,3 +212,48 @@ class StateMachine:
             return "未校准"
         return (f"pitch {b.pitch:.1f}° yaw {b.yaw:.1f}° EAR {b.ear:.2f} "
                 f"face_w {b.face_w:.2f}（样本 {b.samples} 帧，pitch 离散 {b.pitch_spread:.2f}°）")
+
+def classify_instant(m: dict, baseline: Baseline | None, cfg: Config) -> State:
+    """不看时间窗，直接按当前这一帧（或几帧的中位数）判状态。
+
+    用于关窗后的低频看护：一次只取几帧，没有连续的时间序列可去抖。
+    """
+    if not m.get("face"):
+        return State.AWAY
+    if baseline is None:
+        # 没有校准基线时退回绝对阈值，取自本机实测：
+        # 正常 pitch≈9°、低头 28~32°、转头 yaw≈55°、正常 EAR≈0.29
+        pitch, yaw, ear = m["pitch"], m["yaw"], m["ear"]
+        if abs(yaw) > 35.0:
+            return State.TURNED
+        if abs(pitch) < 15.0 and ear < 0.18:
+            return State.DROWSY
+        if pitch > 21.0:
+            return State.HEAD_DOWN
+        return State.FOCUSED
+    d_pitch = m["pitch"] - baseline.pitch
+    d_yaw = m["yaw"] - baseline.yaw
+    if abs(d_yaw) > cfg.turn_delta_deg:
+        return State.TURNED
+    if abs(d_pitch) < cfg.drowsy_pitch_tol_deg and m["ear"] < baseline.ear * cfg.ear_ratio:
+        return State.DROWSY
+    if d_pitch > cfg.down_delta_deg:
+        return State.HEAD_DOWN
+    return State.FOCUSED
+
+
+def median_metrics(samples: list[dict]) -> dict:
+    """把几帧指标合成一帧：有人脸的帧不足一半就算离座，否则各指标取中位数。"""
+    faces = [m for m in samples if m.get("face")]
+    if not faces or len(faces) * 2 < len(samples):
+        return {"face": False}
+    out: dict = {"face": True}
+    for key in ("pitch", "yaw", "roll", "ear", "gaze_x", "gaze_y"):
+        values = sorted(m[key] for m in faces if key in m)
+        if values:
+            out[key] = values[len(values) // 2]
+    boxes = [m["bbox"] for m in faces if "bbox" in m]
+    if boxes:
+        out["bbox"] = tuple(sorted(b[i] for b in boxes)[len(boxes) // 2] for i in range(4))
+    return out
+
