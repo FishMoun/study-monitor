@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+
+# 运行数据：状态数据库与关键帧，不进仓库
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# 实测产物：截图、日志、逐帧数据
+/probe/frames/
+/probe/mp_frames/
+/probe/*.log
+/probe/*.csv
